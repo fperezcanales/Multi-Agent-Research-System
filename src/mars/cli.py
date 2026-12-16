@@ -88,13 +88,19 @@ def research(
     coordinator = Coordinator.from_settings(settings, anthropic.AsyncAnthropic(), tracer)
     report = asyncio.run(coordinator.run(question))
 
-    typer.echo(report.text or "(sin informe)")
+    typer.echo(report.full_text() or "(sin informe)")
     typer.echo("\nHallazgos citables:")
     for f in report.findings:
         typer.echo(f"  [{f.id}] ({f.task_id}) {f.claim} — {f.url}")
+    if report.coverage:
+        typer.echo("\nCobertura por ronda:")
+        for c in report.coverage:
+            status = " ".join(f"{a.aspect_id}={a.status}" for a in c.aspects)
+            typer.echo(f"  ronda {c.round}: {c.score:.0%} ({c.source}) {status}")
     total = report.total_usage
     typer.echo(
-        f"\n[{report.stop.value}] tareas={len(report.subagent_results)} hallazgos={len(report.findings)} "
+        f"\n[{report.stop.value}] rondas={report.rounds} tareas={len(report.subagent_results)} "
+        f"hallazgos={len(report.findings)} "
         f"descartados={sum(len(r.discarded) for r in report.subagent_results)} "
         f"evidencias={len(report.evidence)} coste≈${total.cost_usd:.4f}"
     )

@@ -73,7 +73,7 @@ async def test_coordinator_sees_only_validated_findings_not_raw_pages():
     assert [t["name"] for t in coordinator_requests[0]["tools"]] == ["delegate"]
     after_delegate = coordinator_requests[1]["messages"][-1]["content"][0]
     assert after_delegate["tool_use_id"] == "c-delegate"
-    payload = json.loads(after_delegate["content"])
+    payload = json.loads(after_delegate["content"])["results"]
     assert [r["task_id"] for r in payload] == ["T1", "T2"]
     assert payload[0]["findings"][0]["id"] == "F1"
     serialized = json.dumps(coordinator_requests[1]["messages"], default=str)
@@ -176,7 +176,7 @@ async def test_failing_subagent_does_not_stop_the_others():
     t1, t2 = report.subagent_results
     assert t1.stop is StopReason.ERROR and "caída del subagente" in t1.error
     assert t2.stop is StopReason.DONE and len(t2.findings) == 1
-    payload = json.loads(world.requests_of("coordinator")[1]["messages"][-1]["content"][0]["content"])
+    payload = json.loads(world.requests_of("coordinator")[1]["messages"][-1]["content"][0]["content"])["results"]
     assert payload[0]["stop"] == "error" and "error" in payload[0]
 
 

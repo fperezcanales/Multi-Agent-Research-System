@@ -66,18 +66,67 @@ def coordinator_default(messages):
     return message(text("Informe: el trabajo se reparte [F1] y el paralelismo reduce la latencia [F2]."))
 
 
+# Palabra clave que encamina las tareas de cada aspecto al guion de su subagente.
+KEYWORDS = {"A1": "COORDINACION", "A2": "PARALELISMO", "A3": "IMPOSIBLE"}
+
+ROLES = {
+    "coordinator": "Eres el coordinador",
+    "planner": "Eres el planificador",
+    "evaluator": "Eres el evaluador de cobertura",
+    "refiner": "Eres el refinador",
+}
+
+
+def json_after_header(content: str) -> Any:
+    """El evaluador y el refinador reciben una línea de cabecera seguida de JSON."""
+    return json.loads(content.split("\n", 1)[1])
+
+
+def honest_evaluator(messages):
+    """Juez falso razonable: covered si algún hallazgo viene de una tarea que cubre el aspecto."""
+    data = json_after_header(messages[0]["content"])
+    verdicts = []
+    for aspect in data["aspects"]:
+        ids = [f["id"] for f in data["findings"] if aspect["id"] in f["task_aspects"]]
+        status = "covered" if ids else "missing"
+        verdicts.append({"aspect_id": aspect["id"], "status": status, "finding_ids": ids, "note": "" if ids else "sin fuentes"})
+    return message(text(json.dumps({"verdicts": verdicts})))
+
+
+def gap_refiner(messages):
+    """Refinador falso: una tarea por hueco, dirigida al subagente de ese aspecto."""
+    gaps = json_after_header(messages[0]["content"])
+    plan = {
+        "aspects": [{"id": g["id"], "description": g["description"]} for g in gaps],
+        "tasks": [
+            {"id": f"T{i}", "objective": f"Refinamiento {KEYWORDS[g['id']]}: {g['note']}", "aspects": [g["id"]]}
+            for i, g in enumerate(gaps, 1)
+        ],
+    }
+    return message(text(json.dumps(plan)))
+
+
+def finds_nothing(messages):
+    """Subagente que no encuentra fuentes y termina sin hallazgos."""
+    return message(text("No encontré fuentes para este encargo."))
+
+
 class World:
-    """Encamina cada petición al guion del coordinador o del subagente que la hace."""
+    """Encamina cada petición al guion del coordinador, planificador, evaluador, refinador o subagente."""
 
     def __init__(
         self,
         coordinator: Behavior = coordinator_default,
         subagents: dict[str, Behavior] | None = None,
         planner: Behavior | None = None,
+        evaluator: Behavior = honest_evaluator,
+        refiner: Behavior = gap_refiner,
         delay: float = 0.0,
     ):
         self.coordinator = coordinator
         self.planner = planner or (lambda messages: message(text(json.dumps(PLAN))))
+        self.evaluator = evaluator
+        self.refiner = refiner
         self.subagents = subagents or {
             "COORDINACION": researcher("https://a.org/coord", "Los coordinadores reparten el trabajo entre subagentes"),
             "PARALELISMO": researcher("https://b.org/par", "La ejecución en paralelo reduce la latencia total"),
@@ -87,10 +136,9 @@ class World:
     def __call__(self, params: dict[str, Any]) -> Any:
         system = params["system"][0]["text"]
         messages = params["messages"]
-        if system.startswith("Eres el coordinador"):
-            return self.coordinator(messages)
-        if system.startswith("Eres el planificador"):
-            return self.planner(messages)
+        for role, prefix in ROLES.items():
+            if system.startswith(prefix):
+                return getattr(self, role)(messages)
         brief = messages[0]["content"]
         for key, behavior in self.subagents.items():
             if key in brief:
@@ -101,8 +149,6 @@ class World:
         raise AssertionError(f"subagente sin guion: {brief!r}")
 
     def requests_of(self, who: str) -> list[dict[str, Any]]:
-        if who == "coordinator":
-            return [r for r in self.client.requests if r["system"][0]["text"].startswith("Eres el coordinador")]
-        if who == "planner":
-            return [r for r in self.client.requests if r["system"][0]["text"].startswith("Eres el planificador")]
+        if who in ROLES:
+            return [r for r in self.client.requests if r["system"][0]["text"].startswith(ROLES[who])]
         return [r for r in self.client.requests if who in str(r["messages"][0]["content"])]

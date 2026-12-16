@@ -38,7 +38,6 @@ class BudgetsSettings(BaseModel):
 class PlanningSettings(BaseModel):
     min_tasks: int = 2
     max_tasks: int = 6
-    max_delegations: int = 1
     max_sources_per_task: int = 5
 
 
@@ -48,11 +47,17 @@ class ExecutionSettings(BaseModel):
     task_timeout_seconds: float | None = 300
 
 
+class CoverageSettings(BaseModel):
+    threshold: float = 0.8
+    max_refinement_rounds: int = 2
+
+
 class Settings(BaseModel):
     models: ModelsSettings = ModelsSettings()
     budget: BudgetsSettings = BudgetsSettings()
     planning: PlanningSettings = PlanningSettings()
     execution: ExecutionSettings = ExecutionSettings()
+    coverage: CoverageSettings = CoverageSettings()
 
 
 def load_settings(path: Path | None = None) -> Settings:

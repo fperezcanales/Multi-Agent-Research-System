@@ -67,6 +67,28 @@ def validate_plan(plan: ResearchPlan, *, min_tasks: int, max_tasks: int) -> None
         raise PlanError("Plan inválido: " + "; ".join(problems) + ".")
 
 
+def validate_refinement(plan: ResearchPlan, gaps: list[str], *, max_tasks: int) -> None:
+    """Un plan de refinamiento solo puede atacar los huecos y debe cubrirlos todos."""
+    validate_plan(plan, min_tasks=1, max_tasks=max_tasks)
+    problems: list[str] = []
+    listed = [a.id for a in plan.aspects]
+    if sorted(listed) != sorted(gaps):
+        problems.append(f"los aspectos del refinamiento deben ser exactamente los huecos {gaps} (son {listed})")
+    for task in plan.tasks:
+        outside = [a for a in task.aspects if a not in gaps]
+        if outside:
+            problems.append(f"la tarea {task.id} cubre aspectos que no son huecos: {outside}")
+    if problems:
+        raise PlanError("Refinamiento inválido: " + "; ".join(problems) + ".")
+
+
+def renumber_tasks(plan: ResearchPlan, round_: int) -> ResearchPlan:
+    """Ids únicos entre rondas: la tarea T1 de la ronda 2 pasa a R2.T1."""
+    return plan.model_copy(
+        update={"tasks": [t.model_copy(update={"id": f"R{round_}.{t.id}"}) for t in plan.tasks]}
+    )
+
+
 # --- Producido por el subagente (entrada de la herramienta submit_findings) ---
 
 

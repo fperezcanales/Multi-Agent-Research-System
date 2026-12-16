@@ -19,7 +19,6 @@ max_wall_seconds = 240
 [planning]
 min_tasks = 2
 max_tasks = 6
-max_delegations = 1      # la fase 4 la usa para las rondas de refinamiento
 max_sources_per_task = 5
 
 [execution]
@@ -28,8 +27,8 @@ max_concurrency = 4
 task_timeout_seconds = 300  # tope por subagente, además de su propio presupuesto
 
 [coverage]
-threshold = 0.8
-max_refinement_rounds = 2
+threshold = 0.8              # (covered + 0,5 x partial) / total
+max_refinement_rounds = 2    # rondas extra como máximo; la aplicación las conduce
 
 [sessions]
 database = "data/sessions.db"
