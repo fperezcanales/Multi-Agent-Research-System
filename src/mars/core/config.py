@@ -35,9 +35,17 @@ class BudgetsSettings(BaseModel):
     subagent: BudgetSettings = BudgetSettings(max_iterations=12, max_tool_calls=25, max_wall_seconds=240)
 
 
+class PlanningSettings(BaseModel):
+    min_tasks: int = 2
+    max_tasks: int = 6
+    max_delegations: int = 1
+    max_sources_per_task: int = 5
+
+
 class Settings(BaseModel):
     models: ModelsSettings = ModelsSettings()
     budget: BudgetsSettings = BudgetsSettings()
+    planning: PlanningSettings = PlanningSettings()
 
 
 def load_settings(path: Path | None = None) -> Settings:

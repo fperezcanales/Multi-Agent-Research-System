@@ -28,10 +28,38 @@ class ToolInput(BaseModel):
 def _strip_titles(schema: Any) -> Any:
     """Quita los 'title' que Pydantic añade: no aportan nada al modelo."""
     if isinstance(schema, dict):
-        return {k: _strip_titles(v) for k, v in schema.items() if k != "title"}
+        out: dict[str, Any] = {}
+        for k, v in schema.items():
+            if k == "properties" and isinstance(v, dict):
+                # Las claves de 'properties' son nombres de campo: un campo puede llamarse 'title'.
+                out[k] = {name: _strip_titles(sub) for name, sub in v.items()}
+            elif k != "title":
+                out[k] = _strip_titles(v)
+        return out
     if isinstance(schema, list):
         return [_strip_titles(v) for v in schema]
     return schema
+
+
+def _inline_refs(schema: Any, defs: dict[str, Any]) -> Any:
+    """Sustituye cada $ref por su definición y cierra cada objeto con additionalProperties: false."""
+    if isinstance(schema, list):
+        return [_inline_refs(v, defs) for v in schema]
+    if not isinstance(schema, dict):
+        return schema
+    if "$ref" in schema:
+        name = schema["$ref"].rsplit("/", 1)[-1]
+        return _inline_refs(defs[name], defs)
+    out = {k: _inline_refs(v, defs) for k, v in schema.items() if k != "$defs"}
+    if out.get("type") == "object":
+        out["additionalProperties"] = False
+    return out
+
+
+def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """Esquema JSON autocontenido y cerrado para strict=True."""
+    raw = model.model_json_schema()
+    return _strip_titles(_inline_refs(raw, raw.get("$defs", {})))
 
 
 @dataclass(frozen=True)
@@ -47,8 +75,7 @@ class Tool:
 
     def definition(self) -> dict[str, Any]:
         """Definición para el parámetro `tools` de la API, con strict=True."""
-        schema = _strip_titles(self.input_model.model_json_schema())
-        schema["additionalProperties"] = False
+        schema = strict_schema(self.input_model)
         return {
             "name": self.name,
             "description": self.description,

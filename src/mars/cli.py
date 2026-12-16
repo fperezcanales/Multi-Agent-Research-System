@@ -69,5 +69,37 @@ def ask(
     typer.echo(f"traza: {tracer.sink}")
 
 
+@app.command()
+def research(
+    question: str = typer.Argument(..., help="Pregunta compleja a investigar."),
+    trace_dir: Path = typer.Option(Path("data/traces"), help="Carpeta donde se guarda la traza JSONL."),
+    config: Path = typer.Option(None, help="Ruta a un TOML de configuración."),
+) -> None:
+    """Fase 2: coordinador que delega en subagentes aislados."""
+    import anthropic
+
+    from .agents import Coordinator
+    from .core.config import load_settings
+    from .observability import Tracer
+
+    settings = load_settings(config)
+    tracer = Tracer()
+    tracer.sink = trace_dir / f"{tracer.trace_id}.jsonl"
+    coordinator = Coordinator.from_settings(settings, anthropic.AsyncAnthropic(), tracer)
+    report = asyncio.run(coordinator.run(question))
+
+    typer.echo(report.text or "(sin informe)")
+    typer.echo("\nHallazgos citables:")
+    for f in report.findings:
+        typer.echo(f"  [{f.id}] ({f.task_id}) {f.claim} — {f.url}")
+    total = report.total_usage
+    typer.echo(
+        f"\n[{report.stop.value}] tareas={len(report.subagent_results)} hallazgos={len(report.findings)} "
+        f"descartados={sum(len(r.discarded) for r in report.subagent_results)} "
+        f"evidencias={len(report.evidence)} coste≈${total.cost_usd:.4f}"
+    )
+    typer.echo(f"traza: {tracer.sink}")
+
+
 if __name__ == "__main__":
     app()

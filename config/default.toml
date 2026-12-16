@@ -16,6 +16,12 @@ max_iterations = 12
 max_tool_calls = 25
 max_wall_seconds = 240
 
+[planning]
+min_tasks = 2
+max_tasks = 6
+max_delegations = 1      # la fase 4 la usa para las rondas de refinamiento
+max_sources_per_task = 5
+
 [execution]
 mode = "parallel"        # "sequential" | "parallel"
 max_concurrency = 4
