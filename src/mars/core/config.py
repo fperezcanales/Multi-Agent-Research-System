@@ -1,0 +1,50 @@
+"""Carga de config/default.toml en objetos tipados."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from .budget import BudgetLimits
+
+DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "config" / "default.toml"
+
+
+class ModelsSettings(BaseModel):
+    coordinator: str = "claude-opus-5-5"
+    coordinator_effort: str = "high"
+    subagent: str = "claude-opus-5-5"
+    subagent_effort: str = "low"
+    evaluator_effort: str = "medium"
+
+
+class BudgetSettings(BaseModel):
+    max_iterations: int = 20
+    max_tool_calls: int | None = None
+    max_wall_seconds: float | None = None
+    max_cost_usd: float | None = None
+
+    def limits(self) -> BudgetLimits:
+        return BudgetLimits(**self.model_dump())
+
+
+class BudgetsSettings(BaseModel):
+    coordinator: BudgetSettings = BudgetSettings(max_iterations=20, max_wall_seconds=900)
+    subagent: BudgetSettings = BudgetSettings(max_iterations=12, max_tool_calls=25, max_wall_seconds=240)
+
+
+class Settings(BaseModel):
+    models: ModelsSettings = ModelsSettings()
+    budget: BudgetsSettings = BudgetsSettings()
+
+
+def load_settings(path: Path | None = None) -> Settings:
+    path = path or DEFAULT_CONFIG
+    if not path.exists():
+        return Settings()
+    with path.open("rb") as fh:
+        data = tomllib.load(fh)
+    known = {k: v for k, v in data.items() if k in Settings.model_fields}
+    return Settings.model_validate(known)
