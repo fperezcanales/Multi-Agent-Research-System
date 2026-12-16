@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mars"
+version = "0.1.0"
+description = "Multi-Agent Research System: coordinador, subagentes aislados e informe verificable."
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "pydantic>=2",
+    "typer",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+]
+
+[project.scripts]
+mars = "mars.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mars"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

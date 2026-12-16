@@ -1,0 +1,28 @@
+# Configuración por defecto. Valores iniciales, pendientes de ajustar con el benchmark (fases 3 y 4).
+
+[models]
+coordinator = "claude-opus-5-5"
+coordinator_effort = "high"
+subagent = "claude-opus-5-5"
+subagent_effort = "low"
+evaluator_effort = "medium"
+
+[budget.coordinator]
+max_iterations = 20
+max_wall_seconds = 900
+
+[budget.subagent]
+max_iterations = 12
+max_tool_calls = 25
+max_wall_seconds = 240
+
+[execution]
+mode = "parallel"        # "sequential" | "parallel"
+max_concurrency = 4
+
+[coverage]
+threshold = 0.8
+max_refinement_rounds = 2
+
+[sessions]
+database = "data/sessions.db"
