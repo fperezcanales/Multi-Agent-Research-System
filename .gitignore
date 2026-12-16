@@ -12,3 +12,4 @@ data/
 
 # Ejemplos locales con credenciales reales
 API_EJEMPLO.md
+config/local.toml
