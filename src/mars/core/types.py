@@ -17,6 +17,7 @@ class StopReason(StrEnum):
     BUDGET = "budget"  # coste máximo alcanzado
     TIMEOUT = "timeout"  # tiempo de reloj agotado
     ERROR = "error"  # error de la API tras los reintentos del SDK
+    BLOCKED = "blocked"  # una política (hook) bloqueó la sesión antes de empezar
 
 
 @dataclass

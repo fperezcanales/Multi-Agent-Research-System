@@ -75,7 +75,7 @@ def research(
     trace_dir: Path = typer.Option(Path("data/traces"), help="Carpeta donde se guarda la traza JSONL."),
     config: Path = typer.Option(None, help="Ruta a un TOML de configuración."),
 ) -> None:
-    """Fase 2: coordinador que delega en subagentes aislados."""
+    """Coordinador con subagentes aislados, rondas de cobertura y guardrails (fases 2, 4 y 5)."""
     import anthropic
 
     from .agents import Coordinator
@@ -87,6 +87,10 @@ def research(
     tracer.sink = trace_dir / f"{tracer.trace_id}.jsonl"
     coordinator = Coordinator.from_settings(settings, anthropic.AsyncAnthropic(), tracer)
     report = asyncio.run(coordinator.run(question))
+    if report.blocked:
+        typer.echo(f"[blocked] sesión bloqueada por la política {report.blocked}")
+        typer.echo(f"traza: {tracer.sink}")
+        raise typer.Exit(code=2)
 
     typer.echo(report.full_text() or "(sin informe)")
     typer.echo("\nHallazgos citables:")
@@ -104,6 +108,12 @@ def research(
         f"descartados={sum(len(r.discarded) for r in report.subagent_results)} "
         f"evidencias={len(report.evidence)} coste≈${total.cost_usd:.4f}"
     )
+    if report.citation_check is not None:
+        c = report.citation_check
+        typer.echo(
+            f"citas: {c.supported}/{c.sentences} frases respaldadas, correcciones={report.report_corrections}, "
+            f"sin respaldo antes de limpiar={len(c.unsupported)}, ids inválidos={c.invalid_ids or '-'}"
+        )
     typer.echo(f"traza: {tracer.sink}")
 
 

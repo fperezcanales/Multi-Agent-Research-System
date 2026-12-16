@@ -14,12 +14,16 @@ from typing import Any
 
 import anthropic
 
+from ..guardrails.hooks import HookBus, HookPoint
 from ..observability.tracer import Span
 from .budget import Budget
 from .tools import ToolRegistry
 from .types import RunResult, StopReason, ToolOutcome
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+# Paradas que impone el presupuesto: disparan el hook on_limit.
+LIMIT_STOPS = frozenset({StopReason.MAX_ITERATIONS, StopReason.BUDGET, StopReason.TIMEOUT, StopReason.TRUNCATED})
 
 
 @dataclass(frozen=True)
@@ -53,12 +57,14 @@ class AgentRunner:
         registry: ToolRegistry,
         budget: Budget,
         span: Span,
+        hooks: HookBus | None = None,
     ) -> None:
         self.client = client
         self.config = config
         self.registry = registry
         self.budget = budget
         self.span = span
+        self.hooks = hooks or HookBus()
 
     def _request_params(self, messages: list[Any]) -> dict[str, Any]:
         cfg = self.config
@@ -91,7 +97,16 @@ class AgentRunner:
 
     async def _run_tool(self, block: Any) -> ToolOutcome:
         self.span.emit("tool_call", tool_use_id=block.id, name=block.name, input=block.input)
-        if not self.budget.try_consume_tool_call():
+        agent = self.config.name
+        pre = self.hooks.run(
+            HookPoint.PRE_TOOL_USE, block.input, agent=agent, span=self.span, tool=block.name, subject=block.name
+        )
+        if pre.denied is not None:
+            # La llamada no se ejecuta ni consume presupuesto; el modelo recibe el motivo.
+            outcome = ToolOutcome(
+                block.id, f"Error: bloqueado por la política '{pre.rule}': {pre.denied.reason}", is_error=True
+            )
+        elif not self.budget.try_consume_tool_call():
             outcome = ToolOutcome(
                 block.id,
                 "Error: límite de llamadas a herramientas alcanzado. "
@@ -100,8 +115,18 @@ class AgentRunner:
             )
         else:
             outcome = await self.registry.execute(
-                block.id, block.name, block.input, max_seconds=self.budget.remaining_seconds()
+                block.id, block.name, pre.value, max_seconds=self.budget.remaining_seconds()
             )
+            if not outcome.is_error:
+                post = self.hooks.run(
+                    HookPoint.POST_TOOL_USE, outcome.content, agent=agent, span=self.span, tool=block.name
+                )
+                if post.denied is not None:
+                    outcome = ToolOutcome(
+                        block.id, f"Error: resultado bloqueado por la política '{post.rule}': {post.denied.reason}", True
+                    )
+                else:
+                    outcome = ToolOutcome(block.id, post.value)
         self.span.emit(
             "tool_result",
             tool_use_id=block.id,
@@ -112,6 +137,15 @@ class AgentRunner:
         return outcome
 
     def _finish(self, stop: StopReason, messages: list[Any], last_text: str, detail: str | None = None) -> RunResult:
+        if stop in LIMIT_STOPS:
+            self.hooks.run(
+                HookPoint.ON_LIMIT,
+                stop.value,
+                agent=self.config.name,
+                span=self.span,
+                iterations=self.budget.iterations,
+                tool_calls=self.budget.tool_calls,
+            )
         result = RunResult(
             stop=stop,
             final_text=last_text,

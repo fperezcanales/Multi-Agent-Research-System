@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..core import AgentConfig, AgentRunner, Budget, BudgetLimits, Tool, ToolRegistry
+from ..guardrails import HookBus
 from ..observability import Span
 from ..tools.fetch import FetchInput, fetch_url
 from ..tools.search import SearchBackend, make_search_tool
@@ -43,6 +44,7 @@ class Subagent:
         parent_span: Span,
         search_backend: SearchBackend | None = None,
         fetcher: Fetcher = fetch_url,
+        hooks: HookBus | None = None,
     ) -> None:
         self.client = client
         self.settings = settings
@@ -50,6 +52,7 @@ class Subagent:
         self.parent_span = parent_span
         self.search_backend = search_backend
         self.fetcher = fetcher
+        self.hooks = hooks
 
     def _tools(self, task: TaskSpec, findings: list[Finding], discarded: list[DiscardedFinding], span: Span) -> ToolRegistry:
         evidence = self.evidence
@@ -120,6 +123,7 @@ class Subagent:
             registry=self._tools(task, findings, discarded, span),
             budget=Budget(self.settings.limits),
             span=span,
+            hooks=self.hooks,
         )
         # Historial nuevo: solo el encargo.
         run = await runner.run(subagent_brief(task.objective, task.aspects, self.settings.max_sources))

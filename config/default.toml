@@ -30,5 +30,15 @@ task_timeout_seconds = 300  # tope por subagente, además de su propio presupues
 threshold = 0.8              # (covered + 0,5 x partial) / total
 max_refinement_rounds = 2    # rondas extra como máximo; la aplicación las conduce
 
+[guardrails]
+question_min_chars = 10
+question_max_chars = 2000
+blocked_domains = []          # se bloquea el dominio y sus subdominios
+allow_private_hosts = false   # localhost, IP privadas, .local, .internal
+web_result_max_chars = 20000  # tope del texto web que llega al modelo
+max_tasks_per_session = 12    # tareas sumando todas las rondas
+report_min_claim_chars = 30   # frases más cortas no se exigen citadas
+report_max_corrections = 1    # veces que el coordinador puede corregir citas
+
 [sessions]
 database = "data/sessions.db"

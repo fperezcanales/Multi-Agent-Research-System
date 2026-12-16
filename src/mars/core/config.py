@@ -52,12 +52,24 @@ class CoverageSettings(BaseModel):
     max_refinement_rounds: int = 2
 
 
+class GuardrailsSettings(BaseModel):
+    question_min_chars: int = 10
+    question_max_chars: int = 2000
+    blocked_domains: list[str] = []
+    allow_private_hosts: bool = False
+    web_result_max_chars: int = 20_000
+    max_tasks_per_session: int = 12
+    report_min_claim_chars: int = 30
+    report_max_corrections: int = 1
+
+
 class Settings(BaseModel):
     models: ModelsSettings = ModelsSettings()
     budget: BudgetsSettings = BudgetsSettings()
     planning: PlanningSettings = PlanningSettings()
     execution: ExecutionSettings = ExecutionSettings()
     coverage: CoverageSettings = CoverageSettings()
+    guardrails: GuardrailsSettings = GuardrailsSettings()
 
 
 def load_settings(path: Path | None = None) -> Settings:
