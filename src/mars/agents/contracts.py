@@ -125,6 +125,13 @@ class Finding:
     url: str
     quote: str
     confidence: str
+    # Hallazgo calculado por la aplicación sobre evidencia de datos: la operación
+    # (ComputeInput serializado) que lo reproduce. quote es su descripción canónica.
+    computation: dict | None = None
+
+    @property
+    def kind(self) -> str:
+        return "computed" if self.computation is not None else "quote"
 
 
 @dataclass(frozen=True)
@@ -154,7 +161,14 @@ class SubagentResult:
             "stop": self.stop.value,
             **({"error": self.error} if self.error else {}),
             "findings": [
-                {"id": f.id, "claim": f.claim, "quote": f.quote, "url": f.url, "confidence": f.confidence}
+                {
+                    "id": f.id,
+                    "claim": f.claim,
+                    "quote": f.quote,
+                    "url": f.url,
+                    "confidence": f.confidence,
+                    **({"kind": "computed"} if f.computation is not None else {}),
+                }
                 for f in self.findings
             ],
             "discarded": len(self.discarded),

@@ -9,3 +9,6 @@ build/
 .env
 data/
 *.db
+
+# Ejemplos locales con credenciales reales
+API_EJEMPLO.md

@@ -1,8 +1,10 @@
 """Almacén de evidencia y validación de hallazgos.
 
-La evidencia la crea solo la aplicación al ejecutar fetch_url. Un hallazgo es
-válido si cita evidencia que existe, que descargó el mismo subagente y cuyo
-texto contiene literalmente la cita. En la fase 6 este almacén se persiste.
+La evidencia la crea solo la aplicación al ejecutar fetch_url o una consulta a
+una fuente de datos. Un hallazgo es válido si cita evidencia que existe, que
+obtuvo el mismo subagente y cuyo texto contiene literalmente la cita. Los
+hallazgos calculados (add_computed) los crea la aplicación con el resultado de
+una operación sobre la evidencia. En la fase 6 este almacén se persiste.
 """
 
 from __future__ import annotations
@@ -72,4 +74,20 @@ class EvidenceStore:
             url=ev.url,
             quote=item.quote.strip(),
             confidence=item.confidence,
+        )
+
+    def add_computed(self, task_id: str, evidence_id: str, claim: str, quote: str, computation: dict) -> Finding:
+        """Registra un hallazgo cuyo valor calculó la aplicación. Solo lo llama la herramienta compute."""
+        ev = self.get(evidence_id)
+        if ev is None or ev.owner != task_id:
+            raise ValueError(f"la evidencia {evidence_id} no existe o no es de la tarea {task_id}")
+        return Finding(
+            id=f"F{next(self._finding_ids)}",
+            task_id=task_id,
+            claim=claim,
+            evidence_id=ev.id,
+            url=ev.url,
+            quote=quote,
+            confidence="high",
+            computation=computation,
         )

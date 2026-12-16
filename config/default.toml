@@ -40,5 +40,23 @@ max_tasks_per_session = 12    # tareas sumando todas las rondas
 report_min_claim_chars = 30   # frases más cortas no se exigen citadas
 report_max_corrections = 1    # veces que el coordinador puede corregir citas
 
+# Fuentes de datos por API (extensión). Cada endpoint es una herramienta tipada
+# para los subagentes. El token y los parámetros fijos se leen de variables de
+# entorno ("env:VAR"): nunca se escriben aquí ni llegan al modelo. Ejemplo:
+#
+[[datasources]]
+name = "restaurante"
+base_url = "https://api.ejemplo.com"
+description = "API de gestión del negocio"
+token_env = "MARS_RESTAURANTE_TOKEN"
+fixed_params = { empresaUid = "env:MARS_EMPRESA_UID" }
+
+[[datasources.endpoints]]
+tool = "api_gastos"
+path = "/gasto"
+description = "Gastos registrados de la empresa en un año."
+records_path = ""   # dónde está la lista de registros en la respuesta
+params = [{ name = "year", type = "int", description = "Año de los gastos", min = 2000, max = 2100 }]
+
 [sessions]
 database = "data/sessions.db"

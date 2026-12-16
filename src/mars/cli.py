@@ -118,6 +118,25 @@ def research(
 
 
 @app.command()
+def sources(config: Path = typer.Option(None, help="Ruta a un TOML de configuración.")) -> None:
+    """Lista las fuentes de datos configuradas y comprueba sus variables de entorno. No llama a ninguna API."""
+    from .core.config import load_settings
+    from .datasources import ApiConnector
+
+    settings = load_settings(config)
+    if not settings.datasources:
+        typer.echo("No hay fuentes de datos configuradas ([[datasources]] en el TOML).")
+        return
+    for ds in settings.datasources:
+        missing = ApiConnector(ds).missing_env()
+        state = "lista" if not missing else "faltan variables: " + ", ".join(missing)
+        typer.echo(f"{ds.name} ({ds.base_url}): {state}")
+        for e in ds.endpoints:
+            params = ", ".join(f"{p.name}:{p.type}" for p in e.params) or "-"
+            typer.echo(f"  {e.tool}  GET {e.path}  ({params})  {e.description}")
+
+
+@app.command()
 def bench(
     questions: Path = typer.Option(Path("bench/questions.toml"), help="Archivo TOML de preguntas."),
     plans_dir: Path = typer.Option(Path("bench/plans"), help="Carpeta de planes reutilizables."),

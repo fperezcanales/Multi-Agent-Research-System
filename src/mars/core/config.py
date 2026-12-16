@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from ..datasources.connector import DataSourceSettings
 from .budget import BudgetLimits
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "config" / "default.toml"
@@ -70,6 +71,7 @@ class Settings(BaseModel):
     execution: ExecutionSettings = ExecutionSettings()
     coverage: CoverageSettings = CoverageSettings()
     guardrails: GuardrailsSettings = GuardrailsSettings()
+    datasources: list[DataSourceSettings] = []
 
 
 def load_settings(path: Path | None = None) -> Settings:

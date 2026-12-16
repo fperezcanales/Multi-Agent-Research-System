@@ -36,6 +36,7 @@ from ..evaluation.coverage import CoverageEvaluator, CoverageReport, EvaluatorSe
 from ..execution import Executor, SequentialExecutor, make_executor
 from ..guardrails import CitationCheck, CitationVerifier, GuardrailDenied, HookBus, HookPoint
 from ..observability import Span, Tracer
+from ..datasources import ApiConnector, DataToolkit
 from ..tools.search import SearchBackend
 from .contracts import (
     Evidence,
@@ -48,7 +49,7 @@ from .contracts import (
     validate_refinement,
 )
 from .evidence import EvidenceStore
-from .prompts import COORDINATOR_SYSTEM, PLANNER_SYSTEM, REFINER_SYSTEM
+from .prompts import COORDINATOR_SYSTEM, PLANNER_SYSTEM, REFINER_SYSTEM, with_sources
 from .subagent import Fetcher, Subagent, SubagentSettings, fetch_url
 
 
@@ -184,6 +185,7 @@ class Coordinator:
         evaluator: CoverageEvaluator | None = None,
         hooks: HookBus | None = None,
         citations: CitationVerifier | None = None,
+        toolkit: DataToolkit | None = None,
     ) -> None:
         self.client = client
         self.settings = settings
@@ -197,6 +199,9 @@ class Coordinator:
         # Sin hooks ni verificador se comporta como en las fases 2-4.
         self.hooks = hooks or HookBus()
         self.citations = citations
+        # Fuentes de datos por API (extensión). Sin toolkit, solo web.
+        self.toolkit = toolkit
+        self.sources_hint = toolkit.hint() if toolkit else ""
 
     @classmethod
     def from_settings(cls, settings: Any, client: Any, tracer: Tracer, **kwargs: Any) -> Coordinator:
@@ -205,7 +210,17 @@ class Coordinator:
 
         m, b, p, e, c = settings.models, settings.budget, settings.planning, settings.execution, settings.coverage
         g = settings.guardrails
-        kwargs.setdefault("hooks", default_hooks(g))
+        if "toolkit" not in kwargs and settings.datasources:
+            kwargs["toolkit"] = DataToolkit([ApiConnector(d) for d in settings.datasources])
+        toolkit = kwargs.get("toolkit")
+        kwargs.setdefault(
+            "hooks",
+            default_hooks(
+                g,
+                data_tools=toolkit.tool_names if toolkit else (),
+                param_checks=toolkit.param_checks() if toolkit else None,
+            ),
+        )
         kwargs.setdefault("citations", CitationVerifier(g.report_min_claim_chars))
         kwargs.setdefault("executor", make_executor(e.mode, e.max_concurrency, e.task_timeout_seconds))
         kwargs.setdefault(
@@ -248,6 +263,7 @@ class Coordinator:
             search_backend=self.search_backend,
             fetcher=self.fetcher,
             hooks=self.hooks,
+            toolkit=self.toolkit,
         )
         span.emit("plan", plan=plan.model_dump(), mode=executor.mode)
         started = time.monotonic()
@@ -339,7 +355,7 @@ class Coordinator:
         cfg = self.settings
         return await self._structured_plan(
             "planner",
-            PLANNER_SYSTEM.format(min_tasks=cfg.min_tasks, max_tasks=cfg.max_tasks),
+            with_sources(PLANNER_SYSTEM.format(min_tasks=cfg.min_tasks, max_tasks=cfg.max_tasks), self.sources_hint),
             question,
             lambda p: validate_plan(p, min_tasks=cfg.min_tasks, max_tasks=cfg.max_tasks),
             max_attempts,
@@ -358,7 +374,7 @@ class Coordinator:
         )
         plan, usage = await self._structured_plan(
             f"refiner:r{round_}",
-            REFINER_SYSTEM.format(max_tasks=cfg.max_tasks),
+            with_sources(REFINER_SYSTEM.format(max_tasks=cfg.max_tasks), self.sources_hint),
             prompt,
             lambda p: validate_refinement(p, gaps, max_tasks=cfg.max_tasks),
             max_attempts,
@@ -452,7 +468,9 @@ class Coordinator:
             config=AgentConfig(
                 name="coordinator",
                 model=cfg.model,
-                system=COORDINATOR_SYSTEM.format(min_tasks=cfg.min_tasks, max_tasks=cfg.max_tasks),
+                system=with_sources(
+                    COORDINATOR_SYSTEM.format(min_tasks=cfg.min_tasks, max_tasks=cfg.max_tasks), self.sources_hint
+                ),
                 effort=cfg.effort,
                 fallbacks=cfg.fallbacks,
             ),

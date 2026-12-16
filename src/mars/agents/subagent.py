@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..core import AgentConfig, AgentRunner, Budget, BudgetLimits, Tool, ToolRegistry
 from ..guardrails import HookBus
@@ -21,7 +21,10 @@ from ..tools.fetch import FetchInput, fetch_url
 from ..tools.search import SearchBackend, make_search_tool
 from .contracts import DiscardedFinding, Finding, SubagentResult, SubmitFindingsInput, TaskSpec
 from .evidence import EvidenceStore
-from .prompts import SUBAGENT_SYSTEM, subagent_brief
+from .prompts import SUBAGENT_SYSTEM, data_hint, subagent_brief
+
+if TYPE_CHECKING:
+    from ..datasources import DataToolkit
 
 Fetcher = Callable[[FetchInput], Awaitable[str]]
 
@@ -45,6 +48,7 @@ class Subagent:
         search_backend: SearchBackend | None = None,
         fetcher: Fetcher = fetch_url,
         hooks: HookBus | None = None,
+        toolkit: DataToolkit | None = None,
     ) -> None:
         self.client = client
         self.settings = settings
@@ -53,6 +57,7 @@ class Subagent:
         self.search_backend = search_backend
         self.fetcher = fetcher
         self.hooks = hooks
+        self.toolkit = toolkit
 
     def _tools(self, task: TaskSpec, findings: list[Finding], discarded: list[DiscardedFinding], span: Span) -> ToolRegistry:
         evidence = self.evidence
@@ -104,6 +109,8 @@ class Subagent:
         ]
         if self.search_backend is not None:
             tools.append(make_search_tool(self.search_backend))
+        if self.toolkit is not None:
+            tools.extend(self.toolkit.tools(task.id, evidence, span, findings.append))
         return ToolRegistry(tools)
 
     async def run(self, task: TaskSpec) -> SubagentResult:
@@ -116,7 +123,10 @@ class Subagent:
             config=AgentConfig(
                 name=f"subagent:{task.id}",
                 model=self.settings.model,
-                system=SUBAGENT_SYSTEM.format(search_hint=search_hint),
+                system=SUBAGENT_SYSTEM.format(
+                    search_hint=search_hint,
+                    data_hint=data_hint(sorted(self.toolkit.tool_names)) if self.toolkit else "",
+                ),
                 effort=self.settings.effort,
                 fallbacks=self.settings.fallbacks,
             ),
