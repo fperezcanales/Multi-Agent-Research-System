@@ -9,3 +9,7 @@ build/
 .env
 data/
 *.db
+
+# Archivos locales con credenciales o configuración privada
+API_EJEMPLO.md
+config/local.toml
