@@ -1,5 +1,5 @@
 """Fase 3: SequentialExecutor y ParallelExecutor."""
 
-from .executor import Executor, SequentialExecutor, run_isolated
+from .executor import Executor, ParallelExecutor, SequentialExecutor, make_executor, run_isolated
 
-__all__ = ["Executor", "SequentialExecutor", "run_isolated"]
+__all__ = ["Executor", "ParallelExecutor", "SequentialExecutor", "make_executor", "run_isolated"]

@@ -33,6 +33,7 @@ class AgentConfig:
     max_tokens: int = 16_000
     fallbacks: bool = True
     cache_system: bool = True
+    output_format: dict[str, Any] | None = None  # salida estructurada (output_config.format)
 
 
 def _block_to_dict(block: Any) -> Any:
@@ -71,6 +72,8 @@ class AgentRunner:
             "messages": messages,
             "output_config": {"effort": cfg.effort},
         }
+        if cfg.output_format is not None:
+            params["output_config"]["format"] = cfg.output_format
         tools = self.registry.definitions()
         if tools:
             params["tools"] = tools

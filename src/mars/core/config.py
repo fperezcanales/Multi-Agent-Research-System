@@ -42,10 +42,17 @@ class PlanningSettings(BaseModel):
     max_sources_per_task: int = 5
 
 
+class ExecutionSettings(BaseModel):
+    mode: str = "parallel"
+    max_concurrency: int = 4
+    task_timeout_seconds: float | None = 300
+
+
 class Settings(BaseModel):
     models: ModelsSettings = ModelsSettings()
     budget: BudgetsSettings = BudgetsSettings()
     planning: PlanningSettings = PlanningSettings()
+    execution: ExecutionSettings = ExecutionSettings()
 
 
 def load_settings(path: Path | None = None) -> Settings:

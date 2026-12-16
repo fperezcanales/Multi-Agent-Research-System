@@ -1,0 +1,44 @@
+# Preguntas del benchmark (fase 3). Cada una se planifica una vez y el plan se
+# guarda en bench/plans/<id>.json para que todas las ejecuciones lo reutilicen.
+# Son preguntas con varios aspectos independientes, que se benefician de repartir
+# el trabajo entre subagentes.
+
+[[questions]]
+id = "q01"
+text = "¿Qué diferencias hay entre la energía solar fotovoltaica y la termosolar en coste, eficiencia y almacenamiento?"
+
+[[questions]]
+id = "q02"
+text = "¿Cómo funciona el protocolo HTTP/3 y en qué mejora a HTTP/2 en latencia y fiabilidad?"
+
+[[questions]]
+id = "q03"
+text = "¿Cuáles son las causas, los efectos y las medidas de mitigación de la isla de calor urbana?"
+
+[[questions]]
+id = "q04"
+text = "¿Qué ventajas e inconvenientes tienen las bases de datos vectoriales frente a las relacionales para búsqueda semántica?"
+
+[[questions]]
+id = "q05"
+text = "¿Cómo se compara el ciclo de vida de una batería de ion-litio con el de una de sodio-ion en coste, densidad y reciclaje?"
+
+[[questions]]
+id = "q06"
+text = "¿Qué es la computación cuántica tolerante a fallos, qué obstáculos técnicos tiene y qué hitos recientes se han alcanzado?"
+
+[[questions]]
+id = "q07"
+text = "¿Cuáles son los principales modelos de gobernanza de la inteligencia artificial en la Unión Europea, Estados Unidos y China?"
+
+[[questions]]
+id = "q08"
+text = "¿Qué evidencia hay sobre los efectos del teletrabajo en la productividad, el bienestar y la cohesión de los equipos?"
+
+[[questions]]
+id = "q09"
+text = "¿Cómo funcionan las vacunas de ARN mensajero, qué ventajas tienen y qué limitaciones de conservación presentan?"
+
+[[questions]]
+id = "q10"
+text = "¿Qué factores explican el éxito o el fracaso de los sistemas de bicicleta compartida en ciudades europeas?"

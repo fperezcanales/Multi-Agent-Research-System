@@ -101,5 +101,43 @@ def research(
     typer.echo(f"traza: {tracer.sink}")
 
 
+@app.command()
+def bench(
+    questions: Path = typer.Option(Path("bench/questions.toml"), help="Archivo TOML de preguntas."),
+    plans_dir: Path = typer.Option(Path("bench/plans"), help="Carpeta de planes reutilizables."),
+    out_dir: Path = typer.Option(Path("data/bench"), help="Carpeta de resultados."),
+    limit: int = typer.Option(None, help="Ejecutar solo las N primeras preguntas."),
+    max_concurrency: int = typer.Option(None, help="Concurrencia del modo paralelo."),
+    config: Path = typer.Option(None, help="Ruta a un TOML de configuración."),
+) -> None:
+    """Fase 3: benchmark secuencial vs. paralelo sobre los mismos planes. Tiene coste real."""
+    import anthropic
+
+    from .agents import Coordinator
+    from .core.config import load_settings
+    from .execution import ParallelExecutor, SequentialExecutor
+    from .execution.benchmark import load_questions, run_benchmark
+    from .observability import Tracer
+
+    settings = load_settings(config)
+    items = load_questions(questions)[:limit] if limit else load_questions(questions)
+    tracer = Tracer()
+    tracer.sink = out_dir / f"{tracer.trace_id}.trace.jsonl"
+    coordinator = Coordinator.from_settings(settings, anthropic.AsyncAnthropic(), tracer)
+    timeout = settings.execution.task_timeout_seconds
+    executors = [
+        SequentialExecutor(timeout),
+        ParallelExecutor(max_concurrency or settings.execution.max_concurrency, timeout),
+    ]
+    report = asyncio.run(run_benchmark(coordinator, items, executors, plans_dir, on_progress=typer.echo))
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    result_path = out_dir / f"{tracer.trace_id}.json"
+    result_path.write_text(report.to_json(), encoding="utf-8")
+    typer.echo("")
+    typer.echo(report.to_markdown())
+    typer.echo(f"\nresultados: {result_path}\ntraza: {tracer.sink}")
+
+
 if __name__ == "__main__":
     app()

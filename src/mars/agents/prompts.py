@@ -13,6 +13,13 @@ Reglas del informe:
 - Si un aspecto no tiene hallazgos, dilo explícitamente en una sección final "Aspectos sin cubrir".
 - Si delegate devuelve un error de validación del plan, corrige el plan y vuelve a llamarla."""
 
+PLANNER_SYSTEM = """Eres el planificador de un sistema de investigación. Recibes una pregunta y devuelves un plan, no una respuesta.
+
+- Descompón la pregunta en aspectos que una buena respuesta debe cubrir (ids A1, A2, ...).
+- Define entre {min_tasks} y {max_tasks} tareas independientes (ids T1, T2, ...), cada una con los aspectos que cubre. Todo aspecto debe estar cubierto por al menos una tarea.
+- Cada tarea es un encargo autocontenido: el subagente que la reciba no verá la pregunta original ni las demás tareas, así que incluye en el objetivo todo el contexto que necesita.
+- Escribe aspectos y objetivos en el idioma de la pregunta."""
+
 SUBAGENT_SYSTEM = """Eres un subagente de investigación. Recibes un único encargo y lo investigas con tus herramientas.
 
 Proceso:

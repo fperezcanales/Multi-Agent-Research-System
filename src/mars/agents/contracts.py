@@ -122,6 +122,8 @@ class SubagentResult:
     iterations: int = 0
     tool_calls: int = 0
     error: str | None = None
+    started_at: float = 0.0  # reloj monotónico; lo rellena el Executor
+    elapsed_s: float = 0.0
 
     def for_coordinator(self) -> dict:
         """Lo único que ve el coordinador de un subagente: hallazgos validados, no su historial."""

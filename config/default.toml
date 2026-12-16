@@ -25,6 +25,7 @@ max_sources_per_task = 5
 [execution]
 mode = "parallel"        # "sequential" | "parallel"
 max_concurrency = 4
+task_timeout_seconds = 300  # tope por subagente, además de su propio presupuesto
 
 [coverage]
 threshold = 0.8
